@@ -106,7 +106,7 @@ def main():
     estado, detalle = consultar()
     print("Estado:", estado)
 
-    if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+    if os.environ.get("PRUEBA") == "true":
         # Ejecución manual (prueba): siempre manda un mensaje con el estado
         telegram(f"🧪 Prueba desde GitHub: estado = {estado}")
 
