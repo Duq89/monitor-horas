@@ -10,6 +10,7 @@ Uso:
     python monitor_yesenia.py --test    # prueba: hace UNA consulta y muestra qué ve
     python monitor_yesenia.py           # modo normal: revisa cada 2 minutos
 """
+import hashlib
 import os
 import sys
 import requests
@@ -98,8 +99,19 @@ def consultar():
     return "no_aparece", ""
 
 
+ARCHIVO_ESTADO = "estado.txt"
+
+
+def leer_ultimo():
+    try:
+        with open(ARCHIVO_ESTADO, encoding="utf-8") as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return ""
+
+
 def main():
-    """Una sola revisión. GitHub Actions la repite cada pocos minutos."""
+    """Una sola revisión. Avisa solo cuando algo cambia."""
     if not TELEGRAM_TOKEN or not TELEGRAM_CHAT_ID:
         raise SystemExit("Faltan los secretos TELEGRAM_TOKEN y TELEGRAM_CHAT_ID")
 
@@ -107,13 +119,20 @@ def main():
     print("Estado:", estado)
 
     if os.environ.get("PRUEBA") == "true":
-        # Ejecución manual (prueba): siempre manda un mensaje con el estado
         telegram(f"🧪 Prueba desde GitHub: estado = {estado}")
 
     if estado == "disponible":
-        telegram("🏥 ¡Posible hora con la Dra. Alarcón! Entra ya:\n"
-                 + URL + "\n\n" + detalle)
-    elif estado != "completa":
+        # Se guarda solo una huella del contenido (no el texto), para saber si cambió
+        actual = "disponible:" + hashlib.sha256(detalle.encode()).hexdigest()[:12]
+        if actual != leer_ultimo():
+            telegram("🏥 ¡Posible hora con la Dra. Alarcón! Entra ya:\n"
+                     + URL + "\n\n" + detalle)
+        with open(ARCHIVO_ESTADO, "w", encoding="utf-8") as f:
+            f.write(actual)
+    elif estado == "completa":
+        with open(ARCHIVO_ESTADO, "w", encoding="utf-8") as f:
+            f.write("completa")
+    else:
         # La página rechazó la búsqueda o cambió: hace fallar la ejecución,
         # y GitHub te avisa por correo.
         raise SystemExit(f"Estado inesperado: {estado}")
